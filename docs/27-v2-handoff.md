@@ -1,6 +1,6 @@
 # 27 — v2 交接 / v2 handoff
 
-状态：App v2 规格 A–D 已合并上线；§5 为下一阶段待实现的 Format/Engine/配置组方案　·　更新：2026-10-08　·　前一份交接（迁移，已完成）见 [24](24-migration-handoff.md)
+状态：App v2 规格 A–D 已合并上线；§5 为下一阶段待实现的 Format/Engine/配置组方案　·　更新：2026-12-27（§6 编组模拟）　·　前一份交接（迁移，已完成）见 [24](24-migration-handoff.md)
 
 这份文档汇总 EXFA v2 大升级的进度，覆盖全部仓库，换环境（云端 ↔ 本地）后从这里接手。
 App 各阶段的细节规格放在 EXFA-App 的 `docs/v2/`（设计方案 `design.md`、实现规格 `app-v2-spec.md`、格式规格 `format-v1-spec.md`、App 侧状态 `HANDOFF.md`），均在 main 上。
@@ -242,3 +242,43 @@ type ComputeResponse =
 已覆盖的验收项：①（compute.rs `shorthand_equals_explicit`、`explicit_values_always_win`）、②（`batch_fits_normalize_and_echo_ids`、variants 归一化基线）、⑤（`projected_fit_select_whitelist` + bench `unit_sel_*`）、⑦（Engine CI 原生+WASM 套件；Format TS/Rust 校验；App 70 vitest + CI web/mcp/mcp-engine）。③④⑥ 的端到端情形（完整包导入空工作区、1+10+1 组、动态闭环提示）由格式/App 单测覆盖编译与合并语义；UI 侧动态闭环仍以 issues/告警呈现，未实现耦合求解（符合第一阶段边界）。
 
 > **2026-11 更新**：`sde-update` 自动轮询已移除，SDE 改为本地手动采纳，见 [28-update-policy.md](28-update-policy.md)。
+
+## 6. 编组模拟：敌我、攻击与汇总（2026-12 落地）
+
+目标：一支舰队对一个假想敌，把"谁对谁做什么"一次算清楚。分工沿用 §5：引擎只算单船和批量，不认识"组"；`@exfa/format` 把组编译成**一次** `batch` 并汇总结果；Web 和 MCP 只负责编辑和展示。
+
+### 6.1 数据模型（Format v1.3.0）
+
+- `GroupActor.side`：`friendly`（默认）或 `hostile`。`GroupActor.count`：同款舰船的数量，默认 1，只算一次。
+- `GroupRelation.kind`：
+  - `project`：来源船的装备/无人机/舰载机作用到目标，例如遥修、传电、停滞网、扰频、吸电、ECM。`source_item_ids` 选装备，不写就是整船。
+  - `command`：来源船的指挥脉冲加成目标。
+  - `attack`：来源船攻击目标，编译成引擎的伤害场景；`distance_m`、`params`（目标速度、角度等）、`settings`、`resist_mode` 原样传给引擎。
+- `amount`：每个目标分到几艘来源船，默认整组。`area: true` 表示同时作用于所有目标（范围投射器），不算重复分配。
+- 编译入口：有库的宿主用 `compileGroup(library, group)`；没有库的宿主（MCP）用 `lowerGroup(actors, relations)`。汇总用 `summarizeGroup(compiled, response)`。
+
+### 6.2 计算规则
+
+- 顺序固定：先指挥，再投射，最后攻击。来源船投射前先算入它收到的指挥加成；攻击目标用的是加成和投射都生效之后的目标。
+- 别人投射给来源船的效果**不会**改变来源船再投射出去的效果（不求解闭环，见 §5.5），以 `SOURCE_EFFECTS_NOT_CHAINED` 提示。
+- 组内只认组里的关系。配置自带的加成舰、投射配置和库内编队不带入，以 `LINKS_IGNORED` 提示，避免重复计算。
+- 汇总：每方的舰船数、纸面 DPS、齐射、EHP、最慢速度、最长起跳时间；每个被攻击目标承受的 DPS、持续维修量、是否撑得住、预计击毁时间。
+- 预计击毁时间 = 血量 ÷（承受 DPS − 持续维修）。这是估算：只用一层抗性，不模拟时间推进、电容耗尽或目标切换。
+
+### 6.3 诊断
+
+`diagnostics[]` 每条有稳定的 `code`、`severity`（error / warning / info）和涉及的 actor、relation、item id。宿主按 `code` 翻译，不解析 `message`。一个修甲器分给两个目标会得到 `ITEM_OVER_ASSIGNED`；出击船数超过库存得到 `ATTACK_OVER_ASSIGNED`；MCP 遇到 error 直接拒绝请求。
+
+### 6.4 实施状态
+
+| 仓 | 版本 | 内容 |
+|---|---|---|
+| EXFA-Format | **v1.3.0** | 上述模型、编译器、汇总、诊断；TS 与 Rust 类型、schema、共用 fixtures |
+| EXFA-Engine | **v0.2.4** | 数据更新到 `sde-3857798-r7`；反应式护盾硬化器；叠加惩罚按 SDE 标志，与 Pyfa 2.71.0 一致 |
+| EXFA-Bench | `pyfa-2.71` | 期望值用 Pyfa 2.71.0 重新生成，新增 6 个 core 与 81 个 effects 用例 |
+| EXFA-App | 网页、**MCP v0.5.0** | "配置组"页改为我方/敌方两栏，改动后自动重算；MCP 新增 `compute_group`；`engine.lock` 统一锁定引擎版本，站点数据集取该引擎发布包声明的 `sde_tag` |
+
+### 6.5 还没做
+
+- 随时间推进的战斗模拟（电容耗尽、装填、目标切换、互相传电的闭环）。
+- 集火目标的自动分配，以及按多个假想敌批量比较同一舰队。
