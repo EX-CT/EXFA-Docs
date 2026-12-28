@@ -13,7 +13,7 @@ EXFA · 精密装配助理（Exactitude Fitting Assistant）是 EX-CT 系列中�
 
 | 产品 | 英文名 | 中文名 | 说明 |
 |---|---|---|---|
-| 桌面应用 | **EXFA Desktop** | EXFA 桌面版 | 主力产品，Electron。发布包写作 "EXFA Desktop for Windows / for macOS" |
+| 桌面应用 | **EXFA Desktop** | EXFA 桌面版 | 主力产品。原计划 Electron，2026-12 改为 Rust 原生界面（见 `27-v2-handoff.md` 3.7）。发布包写作 "EXFA Desktop for Windows / for macOS" |
 | 网页应用 | **EXFA Web** | EXFA 网页版 | 公开入口，引擎在浏览器内运行（WASM） |
 | 云端解算服务 | **EXFA Cloud** | EXFA 云端 | 解算 HTTP API + 网络 MCP |
 | MCP | **EXFA MCP** | — | 本地版随 Desktop，网络版随 Cloud |
