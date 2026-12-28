@@ -98,7 +98,9 @@ Stage A 合并后，`pages` workflow 的 bench 门禁报 `formats` 0/4779，部�
 ### 3.7 杂项
 
 - EXFA-Engine 本地有一份旧 stash（`WIP on 1791223779-gitattributes-eol-lf`），是 crate 合并前的 Cargo.lock 改动。修复早已合并，可以丢弃。
-- 不做的事：后台自动目录同步、桌面端外壳（Tauri）。目前只做手动导入导出；目录结构与将来的桌面端保持一致。
+- 配置存成文件夹的规则（目录结构、三方合并、冲突、安全写入）以 EXFA-Format 的 [`docs/library-folder.md`](https://github.com/EX-CT/EXFA-Format/blob/main/docs/library-folder.md) 为准，TS 与 Rust 各有一份实现，共用同一批用例。网页端的文件夹导入导出已按它实现，仍是手动触发；本机应用直接用 Rust 实现。
+- 分享、发布和安装配置的规则（去掉隐私、发布编号与版本、来源、指纹、对陌生文件的检查）以 EXFA-Format 的 [`docs/sharing.md`](https://github.com/EX-CT/EXFA-Format/blob/main/docs/sharing.md) 为准，配置站和本机应用都按它实现。
+- 桌面端：不用 Tauri 或 Electron，用 GPUI Kit 做 Rust 原生界面，直接链接引擎和 Format 的 Rust 库（2026-12 决定，取代 `00-architecture-plan.md` 里的 Electron 方案）。代码在 EXFA-App 的 `apps/desktop`。
 
 ## 4. 接手须知（本地或云端）
 
